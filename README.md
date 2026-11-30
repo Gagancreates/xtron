@@ -1,6 +1,6 @@
 # Xtron: a self-evolving harness
 
-A lightweight, token-efficient coding harness that learns from its own failures: it adds tools, refines its prompt rules, and builds up repo-specific skills, keeping each change only if it passes a private evaluator.
+A lightweight, token-efficient coding harness that learns from its own failures: it adds tools, refines its prompt rules, and builds up repo-specific skills, keeping each change only if it helps in real work.
 
 **Status:** research and learning. Nothing is built yet.
 
@@ -8,9 +8,9 @@ A lightweight, token-efficient coding harness that learns from its own failures:
 
 - **Base:** a version-pinned extension on [Pi](https://github.com/earendil-works/pi), not a fork and not a from-scratch harness.
 - **Learning:** tools, prompt rules and skills — text and code the harness loads. No model fine-tuning for now.
-- **Gate:** every self-edit must pass a private eval suite before it's kept.
+- **Keeping changes:** a free check on past sessions, then an on/off trial during normal work. Old bug fixes are used only by us, to test Xtron as a whole.
 - **Metric:** tokens and seconds per solved task, at a pass rate that doesn't drop.
-- **Timing:** changes land between sessions, as git branches you review.
+- **Timing:** changes land between sessions, automatically, with no approval step.
 
 ## Folder map
 
