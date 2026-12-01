@@ -1,6 +1,6 @@
 # Xtron design (draft)
 
-**Status:** draft; evaluation, approval and test plan reworked after discussion on 2026-11-30. Nothing is built.
+**Status:** draft; evaluation, approval and test plan reworked after discussion on 2026-11-30. First version built 2026-12-01 (`04-using-xtron.md`).
 
 ## The bet
 
@@ -85,7 +85,7 @@ Two separate checks:
 |---|---|---|---|
 | Quick log check | Every user | Past sessions | None |
 | On/off trial | Every user | Future sessions | None |
-| Whole-Xtron test | Only us, occasionally | Old bug fixes | Yes |
+| Whole-Xtron test | Only us, occasionally | Tasks from past sessions | Yes |
 
 ### For every change (all users)
 
@@ -99,19 +99,19 @@ Two separate checks:
 
 Does Xtron, after learning on Rowboat, beat plain Pi?
 
-1. **Pick 20 old bug fixes** with reliable tests (§7).
-2. **Try 2 bugs first** to measure the real price.
-3. **Starting score:** plain Pi writes fixes for all 20, 3 tries each (about $30 at an unmeasured $0.50 per try).
+1. **5 tasks from past sessions** with reliable tests (`03-eval-tasks.md`).
+2. **Try 1 task first** to measure the real price.
+3. **Starting score:** plain Pi does all 5, 2 tries each (about $30 at a guessed $3 per try).
 4. **Learn from the past:** Xtron proposes changes from the 38 past sessions; weak ones are dropped by the log check.
 5. **Use it for 1 week** on Rowboat, 2–3 sessions a day, trialling the 2–3 most common struggles. Extend a few days if unclear; what stays unclear is left out.
 6. **Freeze Xtron.**
-7. **Final score:** Xtron, same model, Pi version and 20 bugs, 3 tries each (about $30).
-8. **Compare** bugs solved, and average tokens and time per solved bug. A gain counts only if it is larger than the run-to-run variation.
+7. **Final score:** Xtron, same model, Pi version and tasks, 2 tries each (about $30).
+8. **Compare** tasks solved, and average tokens and time per solved task. A gain counts only if it is larger than the run-to-run variation.
 
-- **Xtron works if** tokens or time clearly drop and it solves about as many bugs or more.
-- **Cost:** about $60 plus the learner; hard stop at $75. No more than 20 bugs.
-- **The 20 bugs never decide which changes to keep,** so no separate held-out set is needed.
-- **Fairness:** sessions where any of the 20 bugs was fixed are excluded from learning.
+- **Xtron works if** tokens or time clearly drop and it solves about as many tasks or more.
+- **Cost:** about $60 plus the learner; hard stop at $75. Add the two reserve tasks only if a try turns out much cheaper.
+- **These tasks never decide which changes to keep,** so no separate held-out set is needed.
+- **Fairness:** the sessions the tasks come from are excluded from learning.
 - **How a try runs:** Pi headless (`pi -p --mode json`) in Docker; hidden tests run outside it, and the agent can't see them. Study Pi's `packages/evals` before building this.
 
 ## 6. Model independence
@@ -143,18 +143,13 @@ Surveyed at `origin/main` `60ab20deb`. Your Rowboat folder was only read.
 | Codex sessions run in Rowboat | 3 |
 
 - **Decided:** Rowboat is the first repo, and past sessions are used as well as past commits.
-- **Past sessions show what goes wrong** (tool errors, interruptions, corrections). **Past commits supply the 20 bugs for the whole-Xtron test.**
+- **Past sessions show what goes wrong** (tool errors, interruptions, corrections). **Merged changes from some of those sessions supply the tasks for the whole-Xtron test.**
 - **Transcripts backed up (2026-11-30):** 38 Claude sessions with real content, plus their subagent and tool files (234 files, 309 MB), copied to `~/.harness/transcripts/rowboat/`, local and readable only by you. Kept if run in Rowboat with a real prompt, a reply and at least 2 tool calls. It is a one-time copy: later sessions are not included, and they may contain secrets, so keep this folder out of git.
 - **Test runner:** Vitest, run in CI for `apps/x` and `apps/harbor`, plus typecheck.
 - **Pass check:** hidden tests from past commits decide whether a bug is solved.
 - **A commit becomes a task only if** its tests fail on the parent commit and pass on the real fix, repeatedly. The 170 are candidates until that is run.
 - **Start in** `apps/x/packages/core` and `apps/harbor/packages/server`: less UI and likely faster to run than the renderer. To confirm when run.
-- **How the 20 are picked,** from about 40 small fixes found by filter (July to November, after Opus 5.5's June 2026 knowledge cutoff):
-  1. the test fails every time before the fix and passes every time after;
-  2. it fails because of the bug, not because of setup;
-  3. a different correct fix would also pass;
-  4. it can be described without giving away the fix;
-  5. at most 2 per feature, with a mix of core and Harbor.
+- **The eval tasks** are 5 features from past sessions, in `03-eval-tasks.md`.
 - **Hide the answer:** give the agent a snapshot with no later git history and no network access to GitHub, since the repo is public.
 - **First check (2026-11-30), 10 hand-picked fixes, 3 runs before and 3 after:**
   - All 10 failed before the fix, with the same tests failing each time. 9 passed after it in every run.
@@ -170,14 +165,13 @@ Surveyed at `origin/main` `60ab20deb`. Your Rowboat folder was only read.
 - **Budget:** well under $100; the whole-Xtron test stops at $75.
 - **No per-change paid test** and **no human approval.**
 - **First test period:** 1 week, 2–3 sessions a day.
-- **Sandbox:** Docker.
+- **Sandbox:** Docker, through Colima, always started with `colima start --mount none` so containers can't see the home folder.
 
 ## Open questions
 
-- **Which 20 bugs?** 10 of about 40 candidates checked so far; 9 were clean.
+- **Are the 5 tasks hard enough?** Only running an agent will show it.
 - **Real cost per try and per proposal.** Nothing has been measured.
 - **What counts as "clearly better"** in a trial?
-- **Docker** is not installed on this Mac yet.
 - **The monthly cap** on proposal calls.
 - **Size limits:** maximum always-loaded lines, skills per task, and a pruning rule for unused lessons.
-- **Pi version to pin,** and how thin the adapter layer is so OpenCode stays a fallback.
+- **Pi version to pin** for the product (1.6.1 is used for the eval), and how thin the adapter layer is so OpenCode stays a fallback.

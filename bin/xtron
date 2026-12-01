@@ -1,0 +1,11 @@
+#!/bin/bash
+# Starts Pi (pinned version) with Xtron. Uses your existing Pi login.
+SELF="$0"; while [ -L "$SELF" ]; do L="$(readlink "$SELF")"; case "$L" in /*) SELF="$L";; *) SELF="$(dirname "$SELF")/$L";; esac; done
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+NODE="$HOME/.nvm/versions/node/v24.16.0/bin/node"; [ -x "$NODE" ] || NODE="$(command -v node)"
+export PATH="$(dirname "$NODE"):$PATH" PI_SKIP_VERSION_CHECK=1
+case "$1" in status|learn|undo|import|log|help) exec "$NODE" "$ROOT/src/cli.ts" "$@";; esac
+PI="$ROOT/node_modules/@earendil-works/pi-coding-agent/dist/cli.js"
+case " $* " in *" --model "*) ;; *) set -- --model anthropic/claude-opus-5-5 "$@";; esac
+case " $* " in *" --thinking "*) ;; *) set -- --thinking medium "$@";; esac
+exec "$NODE" "$PI" -e "$ROOT/src/index.ts" "$@"
