@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Ev, analyse } from "./analyse.ts";
+import { compactAt, patch } from "./compact.ts";
 import { backup, runScript } from "./sandbox.ts";
 import { type Change, FROZEN, HOME, type Session, Store, repoId } from "./store.ts";
 import { assign, settle } from "./trial.ts";
@@ -13,8 +14,10 @@ import { LIMITS, saveFull, sections, trim } from "./trim.ts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const root = (cwd: string) => { let d = cwd; while (d !== path.dirname(d)) { if (fs.existsSync(path.join(d, ".git"))) return d; d = path.dirname(d); } return cwd; };
 
-export default function xtron(pi: any) {
+export default async function xtron(pi: any) {
 	if (process.env.XTRON_OFF === "1") return;
+	const at = compactAt(); let early = false, compactions = 0;
+	if (at > 0) try { early = patch((await import("@earendil-works/pi-coding-agent")).SettingsManager, at); } catch { /* logged at session start */ }
 	let store: Store, cwd = process.cwd(), ready = false, started = "", evs: Ev[] = [], live: Change[] = [], trials: Session["trials"] = {};
 	let turns = 0, cost = 0, trimmed = 0, n = 0, model = "", saved = false, outDir = "";
 	let tok = { in: 0, out: 0, read: 0, write: 0 };
@@ -36,9 +39,10 @@ export default function xtron(pi: any) {
 	});
 
 	pi.on("session_start", guard((_e: any, ctx: any) => {
-		cwd = ctx.cwd; store = new Store(repoId(cwd)); ready = true; saved = false; started = new Date().toISOString(); evs = []; turns = 0; cost = 0; trimmed = 0; n = 0; tok = { in: 0, out: 0, read: 0, write: 0 };
+		cwd = ctx.cwd; store = new Store(repoId(cwd)); ready = true; saved = false; started = new Date().toISOString(); evs = []; turns = 0; cost = 0; trimmed = 0; compactions = 0; n = 0; tok = { in: 0, out: 0, read: 0, write: 0 };
 		model = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "";
 		outDir = path.join(os.tmpdir(), `xtron-out-${process.getuid?.() ?? 0}`, ctx.sessionManager?.getSessionId?.() ?? String(process.pid));
+		if (at > 0 && !early) store.log("early shortening of long chats is off: this Pi version does not support it");
 		const all = store.changes();
 		trials = FROZEN ? {} : assign(all);
 		const everything = process.env.XTRON_TRIALS === "on"; // eval option: also load changes still on trial
@@ -99,12 +103,19 @@ export default function xtron(pi: any) {
 		if (m.provider && m.model) model = `${m.provider}/${m.model}`;
 	}));
 
+	pi.on("session_compact", guard((e: any) => {
+		if (!ready) return; compactions++;
+		const u = e.compactionEntry?.usage ?? {}; tok.in += u.input ?? 0; tok.out += u.output ?? 0; tok.read += u.cacheRead ?? 0; tok.write += u.cacheWrite ?? 0; cost += u.cost?.total ?? 0;
+		store.log(`chat shortened (${e.reason}) at ${Math.round((e.compactionEntry?.tokensBefore ?? 0) / 1000)}k tokens`);
+	}));
+	pi.on("session_compact_failed", guard((e: any) => { if (ready) store.log(`chat shortening failed (${e.reason}): ${e.aborted ? "stopped" : e.errorMessage ?? "unknown"}`); }));
+
 	pi.on("session_shutdown", guard((_e: any, ctx: any) => {
 		if (!ready || saved) return; saved = true;
 		try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* */ }
 		if (FROZEN || turns === 0) return;
 		const a = analyse(evs);
-		const s: Session = { id: `${ctx?.sessionManager?.getSessionId?.() ?? "s"}-${started}`, source: "xtron", start: started, end: new Date().toISOString(), model, ...a, turns, tokens: tok, cost, seconds: Math.round((Date.now() - Date.parse(started)) / 1000), trimmed, trials };
+		const s: Session = { id: `${ctx?.sessionManager?.getSessionId?.() ?? "s"}-${started}`, source: "xtron", start: started, end: new Date().toISOString(), model, ...a, turns, tokens: tok, cost, seconds: Math.round((Date.now() - Date.parse(started)) / 1000), trimmed, compactions, trials };
 		store.addSession(s); settle(store, s, model);
 		if (process.env.XTRON_NO_LEARN !== "1") spawn(process.execPath, [path.join(HERE, "learn.ts"), store.id, root(cwd), model], { detached: true, stdio: "ignore", env: process.env, cwd: os.homedir() }).unref();
 	}));

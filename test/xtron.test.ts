@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const H = fs.mkdtempSync(path.join(os.tmpdir(), "xtron-test-")); process.env.XTRON_HOME = H;
 const { analyse, cmdKey, repeated } = await import("../src/analyse.ts");
@@ -133,4 +135,36 @@ test("claude import: excluded sessions and exam mentions are left out", () => {
 	fs.writeFileSync(path.join(d, "p", "aaaa.jsonl"), body); fs.writeFileSync(path.join(d, "p", "b70c.jsonl"), body);
 	assert.deepEqual(importClaude(d, "imp", { exclude: ["b70c"], commits: ["7a4c04c99"] }), { kept: 1, left: 1 });
 	assert.equal(readClaude(path.join(d, "p", "aaaa.jsonl"))!.calls, 2); assert.equal(new Store("imp").sessions()[0]!.calls, 1);
+});
+
+test("early shortening: the limit, and never less free space than Pi wants", async () => {
+	const { compactAt, reserve } = await import("../src/compact.ts");
+	assert.equal(reserve(16384, 1_000_000, 200_000), 800_000); assert.equal(reserve(16384, 200_000, 200_000), 16384); assert.equal(reserve(16384, 1_000_000, 0), 16384); assert.equal(reserve(16384, undefined, 200_000), 16384);
+	assert.equal(compactAt(""), 200_000); assert.equal(compactAt("0"), 0); assert.equal(compactAt("300000"), 300_000); assert.equal(compactAt("abc"), 200_000); assert.equal(compactAt("10"), 200_000);
+});
+// Real Pi, stand-in model: 4 tool steps that report a growing chat, then "done". Returns what Pi asked the model for and what it logged.
+async function longChat(env: Record<string, string>) {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), "xtron-chat-")), agent = path.join(home, "pi"), d = repo(); fs.mkdirSync(agent);
+	fs.writeFileSync(path.join(d, "big.txt"), `${"some words to read ".repeat(60)}\n`.repeat(80));
+	let step = 0, summaries = 0;
+	const srv = http.createServer((q, s) => { let b = ""; q.on("data", (x) => { b += x; }); q.on("end", () => {
+		const sum = !b.includes('"name":"bash"'); if (sum) summaries++;
+		const st = sum ? 99 : ++step; const size = sum ? 500 : [0, 90_000, 150_000, 210_000][st] ?? 30_000; const call = !sum && st <= 4;
+		s.writeHead(200, { "content-type": "text/event-stream" }); const e = (t: string, o: any) => s.write(`event: ${t}\ndata: ${JSON.stringify({ type: t, ...o })}\n\n`);
+		e("message_start", { message: { id: `m${step}${summaries}`, type: "message", role: "assistant", model: "claude-opus-5-5", content: [], stop_reason: null, usage: { input_tokens: 10, cache_read_input_tokens: size, cache_creation_input_tokens: 0, output_tokens: 1 } } });
+		if (call) { e("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${st}`, name: "read", input: {} } }); e("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ path: "big.txt" }) } }); }
+		else { e("content_block_start", { index: 0, content_block: { type: "text", text: "" } }); e("content_block_delta", { index: 0, delta: { type: "text_delta", text: sum ? "SUMMARY" : "done" } }); }
+		e("content_block_stop", { index: 0 }); e("message_delta", { delta: { stop_reason: call ? "tool_use" : "end_turn" }, usage: { output_tokens: 50 } }); e("message_stop", {}); s.end();
+	}); }); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+	fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { anthropic: { baseUrl: `http://127.0.0.1:${(srv.address() as any).port}` } } }));
+	const out = await new Promise<string>((r) => execFile(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "xtron"), ["-p", "--mode", "json", "read it"], { cwd: d, timeout: 90_000, maxBuffer: 1e8, env: { ...process.env, XTRON_HOME: home, XTRON_REPO_ID: "chat", XTRON_NO_LEARN: "1", PI_CODING_AGENT_DIR: agent, ANTHROPIC_API_KEY: "fake-key", ...env } }, (_e, o, er) => r(o + er)).stdin?.end());
+	srv.close(); srv.closeAllConnections();
+	return { out, step, summaries, files: home };
+}
+test("early shortening works in real Pi, mid-task, and the task carries on", async () => {
+	const on = await longChat({});
+	const log = fs.readFileSync(path.join(on.files, "logs", "chat", "xtron.log"), "utf8"); const s = JSON.parse(fs.readFileSync(path.join(on.files, "logs", "chat", "sessions.jsonl"), "utf8").trim());
+	assert.match(log, /chat shortened \(threshold\) at 2\d\dk/); assert.ok(on.summaries >= 1); assert.equal(s.compactions, 1); assert.equal(on.step, 5, "all steps ran after the shortening"); assert.ok(on.out.includes("done"));
+	const off = await longChat({ XTRON_COMPACT_AT: "0" }); assert.equal(off.summaries, 0); assert.equal(off.step, 5);
+	const plain = await longChat({ XTRON_OFF: "1" }); assert.equal(plain.summaries, 0); assert.equal(plain.step, 5);
 });

@@ -33,6 +33,7 @@ export interface Session {
 	prompts: number; corrections: number; aborts: number; turns: number; calls: number; errors: number;
 	tokens: { in: number; out: number; read: number; write: number }; cost: number; seconds: number;
 	trimmed: number; // characters kept out of context by the cost savers
+	compactions?: number; // times the chat was shortened (counted since 2026-12-15)
 	keys: Record<string, { calls: number; errors: number; chars: number; ms: number }>;
 	struggles: Struggle[];
 	trials: Record<string, "on" | "off">;
