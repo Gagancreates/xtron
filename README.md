@@ -1,8 +1,8 @@
 # Xtron
 
-A [Pi](https://github.com/earendil-works/pi) extension that shortens long coding chats and tries out small, repo-specific fixes to save tokens.
+A self-evolving coding harness, built as a [Pi](https://github.com/earendil-works/pi) extension. It watches your sessions, proposes small fixes for your repo, and keeps only the ones that prove they save tokens.
 
-> **Status: finished experiment, December 2026.** It works, but it isn't actively maintained. Shortening long chats looks worth it. The self-learning part has not proven a single fix. See [Results](#results).
+> **Status: work in progress.** The full loop runs: watch, propose, trial, keep or drop. In the first round it had not yet proven a fix of its own. What did help was a built-in rule that shortens long chats. See [Results so far](#results-so-far).
 
 ## What it does
 
@@ -93,9 +93,9 @@ Everything is stored on your machine, outside your repos:
 - **No approval step:** a proposed fix goes on trial by itself. Check `xtron status` to see what is running.
 - **Pi runs as you:** only learned scripts are sandboxed, not the agent.
 
-## Results
+## Results so far
 
-One person used Xtron for 16 sessions on one large TypeScript repo in December 2026, with Claude Opus 5.5. Total cost: $84.16.
+This is the first round of the experiment. One person used Xtron for 16 sessions on one large TypeScript repo in December 2026, with Claude Opus 5.5. Total cost: $84.16.
 
 **Shortening at 200k helped, by estimate.** Only one session ran with it:
 
@@ -105,7 +105,7 @@ One person used Xtron for 16 sessions on one large TypeScript repo in December 2
 | Estimate without shortening | about $44 |
 | **Saving** | **about 53%** |
 
-**The learner proved nothing.** It proposed 4 fixes, all to trim long command output:
+**The learner hasn't proven a fix yet.** It proposed 4 fixes, all to trim long command output:
 
 | Fix | Sessions counted, on / off | Outcome |
 |---|---|---|

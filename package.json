@@ -1,7 +1,7 @@
 {
   "name": "xtron",
   "version": "0.1.0",
-  "description": "A Pi extension that shortens long chats and trials small, repo-specific fixes to save tokens",
+  "description": "A self-evolving coding harness, built as a Pi extension (work in progress)",
   "private": true,
   "license": "MIT",
   "author": "Gagan",
