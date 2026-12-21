@@ -1,9 +1,32 @@
 {
   "name": "xtron",
   "version": "0.1.0",
+  "description": "A Pi extension that shortens long chats and trials small, repo-specific fixes to save tokens",
   "private": true,
+  "license": "MIT",
+  "author": "Gagan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gagancreates/xtron.git"
+  },
+  "homepage": "https://github.com/Gagancreates/xtron#readme",
+  "keywords": [
+    "pi",
+    "coding-agent",
+    "tokens",
+    "compaction"
+  ],
   "type": "module",
-  "scripts": { "test": "node --test test/*.test.ts" },
-  "dependencies": { "@earendil-works/pi-coding-agent": "1.6.1" },
-  "engines": { "node": ">=22.19" }
+  "bin": {
+    "xtron": "bin/xtron"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.6.1"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
 }
