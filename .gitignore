@@ -1,4 +1,15 @@
 .DS_Store
 node_modules/
+__pycache__/
+
+# Secrets
 .env*
+auth.json
+*.pem
+*.key
+
+# Session transcripts, logs and state. Xtron keeps its data in ~/.harness, never here.
 *.jsonl
+*.log
+.harness/
+.pi/

@@ -1,11 +1,16 @@
 #!/bin/bash
 # Starts Pi (pinned version) with Xtron. Uses your existing Pi login.
 SELF="$0"; while [ -L "$SELF" ]; do L="$(readlink "$SELF")"; case "$L" in /*) SELF="$L";; *) SELF="$(dirname "$SELF")/$L";; esac; done
-ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
-NODE="$HOME/.nvm/versions/node/v24.16.0/bin/node"; [ -x "$NODE" ] || NODE="$(command -v node)"
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd -P)"
+# Pi needs Node 22.19+. Use the one on PATH, or else the newest one nvm has.
+ok() { [ -n "$1" ] && "$1" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; }
+NODE="$(command -v node)"
+if ! ok "$NODE"; then NODE="$(ls -d "${NVM_DIR:-$HOME/.nvm}"/versions/node/v*/bin/node 2>/dev/null | sort -V | tail -1)"; fi
+ok "$NODE" || { echo "xtron: needs Node 22.19 or newer" >&2; exit 1; }
 export PATH="$(dirname "$NODE"):$PATH" PI_SKIP_VERSION_CHECK=1
 case "$1" in status|learn|undo|import|log|help) exec "$NODE" "$ROOT/src/cli.ts" "$@";; esac
 PI="$ROOT/node_modules/@earendil-works/pi-coding-agent/dist/cli.js"
+[ -f "$PI" ] || { echo "xtron: run 'npm ci' in $ROOT first" >&2; exit 1; }
 case " $* " in *" --model "*) ;; *) set -- --model anthropic/claude-opus-5-5 "$@";; esac
 case " $* " in *" --thinking "*) ;; *) set -- --thinking medium "$@";; esac
 exec "$NODE" "$PI" -e "$ROOT/src/index.ts" "$@"
