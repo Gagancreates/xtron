@@ -13,7 +13,7 @@ const { redact, Store, repoId } = await import("../src/store.ts");
 const { trim, outline, sections } = await import("../src/trim.ts");
 const { runScript, scriptProblem, backup } = await import("../src/sandbox.ts");
 const { assign, judge, settle, permute } = await import("../src/trial.ts");
-const { learn, parse, toChange, worth } = await import("../src/learn.ts");
+const { learn, parse, toChange, tooSoon, worth } = await import("../src/learn.ts");
 const { readClaude, importClaude } = await import("../src/import-claude.ts");
 
 const sess = (id: string, o: any = {}) => ({ id, source: "xtron", start: id, end: id, model: "anthropic/claude-opus-5-5", prompts: 2, corrections: 0, aborts: 0, turns: 10, calls: 1, errors: 0, tokens: { in: 0, out: 0, read: 0, write: 0 }, cost: 0, seconds: 1, trimmed: 0, keys: { vitest: { calls: 2, errors: 0, chars: 4000, ms: 1000 } }, struggles: [], trials: {}, ...o });
@@ -127,6 +127,12 @@ test("learn end to end with a stand-in model: trial, rejection, cap, no repeats"
 	fs.writeFileSync(path.join(H, "usage.json"), JSON.stringify({ month: new Date().toISOString().slice(0, 7), calls: 30, usd: 0 }));
 	const st2 = new Store("cap"); for (const i of [1, 2]) st2.addSession(sess(`s${i}`, { struggles: [bad] }) as any);
 	assert.match((await learn("cap", d, "m", { ask: () => { throw new Error("no"); } }))[0]!, /monthly cap/);
+});
+test("a trick you dropped is not proposed again; one a trial removed waits 5 sessions", () => {
+	const at = "2026-01-01"; const after = [1, 2, 3, 4, 5].map((i) => sess(`s${i}`, { end: `2026-01-0${i + 1}` })) as any; const c = (status: string, what: string) => change({ status, history: [{ at, what }] }) as any;
+	assert.equal(tooSoon(c("removed", "removed by you"), after), true);
+	assert.equal(tooSoon(c("removed", "removed: clearly worse"), after.slice(1)), true); assert.equal(tooSoon(c("removed", "removed: clearly worse"), after), false);
+	assert.equal(tooSoon(c("rejected", "rejected: x"), after), false); assert.equal(tooSoon(c("trial", "x"), []), false);
 });
 test("claude import: excluded sessions and exam mentions are left out", () => {
 	const d = fs.mkdtempSync(path.join(os.tmpdir(), "xtron-cl-")); fs.mkdirSync(path.join(d, "p"));

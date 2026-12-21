@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { repeated } from "./analyse.ts";
 import { runScript, scriptProblem } from "./sandbox.ts";
-import { type Change, HOME, MAX_TRIALS, Store, redact, write } from "./store.ts";
+import { type Change, HOME, MAX_TRIALS, type Session, Store, redact, write } from "./store.ts";
 import { overhead } from "./trial.ts";
 
 const MONTH_CALLS = 30, MONTH_USD = Number(process.env.XTRON_MONTH_USD || 5);
@@ -93,6 +93,12 @@ function ask(text: string, model: string): { text: string; usd: number } {
 		return { text: out, usd };
 	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
+// Dropped by the user: never asked again. Rejected, or removed by a trial: not until 5 more Xtron sessions.
+export function tooSoon(c: Change, sessions: Session[]): boolean {
+	if (c.status !== "rejected" && c.status !== "removed") return false;
+	const last = c.history.at(-1); if (c.status === "removed" && last?.what === "removed by you") return true;
+	return sessions.filter((x) => x.source === "xtron" && x.end > (last?.at ?? c.created)).length < 5;
+}
 export async function learn(id: string, repo: string, model: string, o: { max?: number; ask?: typeof ask } = {}): Promise<string[]> {
 	const store = new Store(id); const release = store.lock(); const said: string[] = []; const say = (s: string) => { said.push(s); store.log(s); };
 	if (!release) return ["another learner is running"];
@@ -101,7 +107,7 @@ export async function learn(id: string, repo: string, model: string, o: { max?: 
 		for (let i = 0; i < (o.max ?? 1); i++) {
 			const changes = store.changes();
 			if (changes.filter((c) => c.status === "trial").length >= MAX_TRIALS) { say("enough trials running"); break; }
-			const open = repeated(sessions).filter((r) => !worth(r, sessions.length) && !changes.some((c) => c.struggle === r.sig && (c.status === "trial" || c.status === "kept")) && changes.filter((c) => c.struggle === r.sig).length < 3 && !changes.some((c) => c.struggle === r.sig && c.status === "rejected" && sessions.filter((x) => x.source === "xtron" && x.end > c.created).length < 5)); // ask again only after 5 new sessions
+			const open = repeated(sessions).filter((r) => !worth(r, sessions.length) && !changes.some((c) => c.struggle === r.sig && (c.status === "trial" || c.status === "kept")) && changes.filter((c) => c.struggle === r.sig).length < 3 && !changes.some((c) => c.struggle === r.sig && tooSoon(c, sessions))); // ask again only after 5 new sessions
 			const r = open[0]; if (!r) { say("no repeated struggle worth fixing"); break; }
 			const u = usage(); if (u.calls >= MONTH_CALLS || u.usd >= MONTH_USD) { say(`monthly cap reached (${u.calls} calls, $${u.usd.toFixed(2)})`); break; }
 			let c: Change;
